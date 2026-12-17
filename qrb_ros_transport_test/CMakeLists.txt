@@ -1,8 +1,20 @@
-cmake_minimum_required(VERSION 3.8)
+cmake_minimum_required(VERSION 3.20)
 project(qrb_ros_transport_test)
 
+# Default to C17
+if(NOT CMAKE_C_STANDARD)
+  set(CMAKE_C_STANDARD 17)
+  set(CMAKE_C_STANDARD_REQUIRED ON)
+endif()
+
+# Default to C++20
+if(NOT CMAKE_CXX_STANDARD)
+  set(CMAKE_CXX_STANDARD 20)
+  set(CMAKE_CXX_STANDARD_REQUIRED ON)
+endif()
+
 if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-  add_compile_options(-Wall -Wextra -Wpedantic --std=c++17)
+  add_compile_options(-Wall -Wextra -Wpedantic)
 endif()
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
@@ -17,8 +29,8 @@ macro(add_test_component component_name class_name)
   ament_auto_add_library(${PROJECT_NAME}_${component_name}_component SHARED
     src/${component_name}.cpp
   )
-  ament_target_dependencies(${PROJECT_NAME}_${component_name}_component
-    rclcpp_components
+  target_link_libraries(${PROJECT_NAME}_${component_name}_component
+    rclcpp_components::component
   )
   rclcpp_components_register_nodes(${PROJECT_NAME}_${component_name}_component
     ${class_name}
