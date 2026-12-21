@@ -35,7 +35,7 @@ macro(add_test_component component_name class_name)
   rclcpp_components_register_nodes(${PROJECT_NAME}_${component_name}_component
     ${class_name}
   )
-endmacro(add_test_component)
+endmacro()
 
 add_test_component(test_pub "qrb_ros::transport::TestPubComponent")
 add_test_component(test_sub "qrb_ros::transport::TestSubComponent")
