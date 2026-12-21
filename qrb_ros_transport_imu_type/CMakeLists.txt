@@ -31,13 +31,28 @@ if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
   set(ament_cmake_copyright_FOUND TRUE)
   set(ament_cmake_cpplint_FOUND TRUE)
+  # Match the repository's clang-format workflow instead of conflicting defaults.
+  set(ament_cmake_uncrustify_FOUND TRUE)
+  find_package(ament_cmake_test REQUIRED)
+  find_program(CLANG_FORMAT_EXECUTABLE NAMES clang-format REQUIRED)
+  file(GLOB_RECURSE format_sources
+    "${CMAKE_CURRENT_SOURCE_DIR}/include/*.hpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/test/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/examples/*.cpp")
+  ament_add_test(clang_format
+    COMMAND "${CLANG_FORMAT_EXECUTABLE}" --dry-run --Werror --style=file ${format_sources}
+    GENERATE_RESULT_FOR_RETURN_CODE_ZERO)
   ament_lint_auto_find_test_dependencies()
 
-  ament_auto_add_gtest(${PROJECT_NAME}_imu_test_pub test/imu_test.cpp)
+  ament_auto_add_executable(${PROJECT_NAME}_imu_test_pub
+    examples/imu_pub_sub.cpp)
   target_compile_definitions(${PROJECT_NAME}_imu_test_pub PRIVATE "-DTEST_PUBLISHER")
 
-  ament_auto_add_gtest(${PROJECT_NAME}_imu_test_sub test/imu_test.cpp)
+  ament_auto_add_executable(${PROJECT_NAME}_imu_test_sub
+    examples/imu_pub_sub.cpp)
   target_compile_definitions(${PROJECT_NAME}_imu_test_sub PRIVATE "-DTEST_SUBSCRIBER")
+  ament_auto_add_gtest(${PROJECT_NAME}_imu_test test/imu_test.cpp TIMEOUT 20)
 endif()
 
 ament_auto_package()

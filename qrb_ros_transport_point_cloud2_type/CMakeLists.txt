@@ -30,6 +30,18 @@ if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
   set(ament_cmake_copyright_FOUND TRUE)
   set(ament_cmake_cpplint_FOUND TRUE)
+  # Match the repository's clang-format workflow instead of conflicting defaults.
+  set(ament_cmake_uncrustify_FOUND TRUE)
+  find_package(ament_cmake_test REQUIRED)
+  find_program(CLANG_FORMAT_EXECUTABLE NAMES clang-format REQUIRED)
+  file(GLOB_RECURSE format_sources
+    "${CMAKE_CURRENT_SOURCE_DIR}/include/*.hpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/test/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/examples/*.cpp")
+  ament_add_test(clang_format
+    COMMAND "${CLANG_FORMAT_EXECUTABLE}" --dry-run --Werror --style=file ${format_sources}
+    GENERATE_RESULT_FOR_RETURN_CODE_ZERO)
   ament_lint_auto_find_test_dependencies()
 endif()
 
