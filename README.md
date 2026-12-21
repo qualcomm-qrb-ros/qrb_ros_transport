@@ -151,6 +151,27 @@ git clone https://github.com/qualcomm-qrb-ros/qrb_ros_transport.git
 colcon build
 ```
 
+### Automated tests and manual examples
+
+```bash
+source install/setup.bash
+colcon test --packages-select qrb_ros_transport_imu_type qrb_ros_transport_image_type \
+  qrb_ros_transport_point_cloud2_type qrb_ros_transport_test --return-code-on-test-failure
+colcon test-result --verbose
+```
+
+The IMU tests use synthetic data to check conversion of the header and all six sensor
+axes, missing sensor data, and intra-process delivery with a five-second deadline.
+Image utility tests check alignment and supported formats without a DMA heap.
+
+The `imu_test_pub/sub` and `image_test_pub/sub` programs are manual examples, built
+when `BUILD_TESTING` is enabled, rather than GTest cases. They intentionally keep
+spinning and should be stopped with Ctrl+C. For example, run
+`ros2 run qrb_ros_transport_imu_type qrb_ros_transport_imu_type_imu_test_sub`
+and the corresponding `_pub` executable in separate terminals. Image examples
+require `/dev/dma_heap/system`, an NV12 fixture at `/data/src.yuv`, and writable
+`/data/dump`; automated CI does not validate this board-dependent DMA path.
+
 ## 🤝 Contributing
 
 We love community contributions! Get started by reading our [CONTRIBUTING.md](CONTRIBUTING.md).<br>
