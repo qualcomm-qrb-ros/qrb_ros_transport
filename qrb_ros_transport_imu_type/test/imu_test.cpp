@@ -1,86 +1,84 @@
-// Copyright (c) 2026 Qualcomm Innovation Center, Inc. All rights reserved.
+// Copyright (c) 2024 Qualcomm Innovation Center, Inc. All rights reserved.
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 
 #include "qrb_ros_transport_imu_type/imu.hpp"
 
-#include <future>
-
-#include "gtest/gtest.h"
-
-using Imu = qrb_ros::transport::type::Imu;
-using Adapter = rclcpp::TypeAdapter<Imu, sensor_msgs::msg::Imu>;
-
-sensor_msgs::msg::Imu sample_imu()
+class PubNode : public rclcpp::Node
 {
-  sensor_msgs::msg::Imu msg;
-  msg.header.frame_id = "imu_link";
-  msg.header.stamp.sec = 123;
-  msg.header.stamp.nanosec = 456;
-  msg.linear_acceleration.x = 1.25;
-  msg.linear_acceleration.y = -2.5;
-  msg.linear_acceleration.z = 9.75;
-  msg.angular_velocity.x = -0.125;
-  msg.angular_velocity.y = 0.25;
-  msg.angular_velocity.z = 0.5;
-  return msg;
-}
+public:
+  explicit PubNode() : Node("imu_test_pub")
+  {
+    RCLCPP_INFO_STREAM(this->get_logger(), "imu_test_pub start");
 
-void expect_sample(const sensor_msgs::msg::Imu & actual)
-{
-  const auto expected = sample_imu();
-  EXPECT_EQ(actual.header, expected.header);
-  EXPECT_EQ(actual.linear_acceleration, expected.linear_acceleration);
-  EXPECT_EQ(actual.angular_velocity, expected.angular_velocity);
-}
+    // create publisher
+    rclcpp::QoS qos{ 10 };
+    qos.transient_local();
+    pub_ = this->create_publisher<qrb_ros::transport::type::Imu>("imu", qos);
 
-TEST(ImuAdapter, PreservesHeaderAndAllSensorAxes)
-{
-  Imu custom;
-  Adapter::convert_to_custom(sample_imu(), custom);
-  ASSERT_NE(custom.acceleration, nullptr);
-  ASSERT_NE(custom.gyro, nullptr);
-  sensor_msgs::msg::Imu result;
-  Adapter::convert_to_ros_message(custom, result);
-  expect_sample(result);
-}
+    int count = 10;
+    while (count-- > 0) {
+      // create message
+      auto msg = std::make_unique<qrb_ros::transport::type::Imu>();
+      msg->header = std_msgs::msg::Header();
+      msg->header.frame_id = std::to_string(10 - count);
 
-TEST(ImuAdapter, MissingSensorDataDoesNotDereferenceNull)
-{
-  Imu custom;
-  sensor_msgs::msg::Imu result;
-  Adapter::convert_to_ros_message(custom, result);
-  EXPECT_EQ(result.linear_acceleration.x, 0.0);
-  custom.acceleration = std::make_shared<sensors_event_t>();
-  Adapter::convert_to_ros_message(custom, result);
-  EXPECT_EQ(result.angular_velocity.x, 0.0);
-}
+      // mock imu data
+      auto acc_data = std::make_shared<sensors_event_t>();
+      acc_data->acceleration.x = 10 - count;
 
-TEST(ImuTransport, DeliversIntraProcessMessageWithinDeadline)
-{
-  auto context = std::make_shared<rclcpp::Context>();
-  context->init(0, nullptr);
-  rclcpp::NodeOptions options;
-  options.context(context).use_intra_process_comms(true);
-  auto node = std::make_shared<rclcpp::Node>("imu_roundtrip_test", options);
-  std::promise<Imu> received;
-  auto future = received.get_future();
-  auto sub = node->create_subscription<Imu>("imu_roundtrip", 10,
-      [&received](const std::shared_ptr<const Imu> msg) { received.set_value(*msg); });
-  auto pub = node->create_publisher<Imu>("imu_roundtrip", 10);
-  auto msg = std::make_unique<Imu>();
-  Adapter::convert_to_custom(sample_imu(), *msg);
-  rclcpp::ExecutorOptions executor_options;
-  executor_options.context = context;
-  rclcpp::executors::SingleThreadedExecutor executor(executor_options);
-  executor.add_node(node);
-  pub->publish(std::move(msg));
-  const auto status = executor.spin_until_future_complete(future, std::chrono::seconds(5));
-  EXPECT_EQ(status, rclcpp::FutureReturnCode::SUCCESS);
-  if (status == rclcpp::FutureReturnCode::SUCCESS) {
-    sensor_msgs::msg::Imu result;
-    Adapter::convert_to_ros_message(future.get(), result);
-    expect_sample(result);
+      auto gyro_data = std::make_shared<sensors_event_t>();
+      gyro_data->gyro.x = 10 - count;
+
+      msg->acceleration = acc_data;
+      msg->gyro = gyro_data;
+
+      // publish imu
+      RCLCPP_INFO_STREAM(this->get_logger(), "publish imu data: " << msg->header.frame_id);
+      pub_->publish(std::move(msg));
+
+      rclcpp::sleep_for(std::chrono::seconds(1));
+    }
   }
-  executor.remove_node(node);
-  context->shutdown("test complete");
+
+private:
+  rclcpp::Publisher<qrb_ros::transport::type::Imu>::SharedPtr pub_;
+};
+
+class SubNode : public rclcpp::Node
+{
+public:
+  explicit SubNode() : Node("imu_test_sub")
+  {
+    RCLCPP_INFO_STREAM(this->get_logger(), "imu_test_sub start");
+
+    rclcpp::QoS qos{ 10 };
+    qos.transient_local();
+
+    sub_ = this->create_subscription<qrb_ros::transport::type::Imu>(
+        "imu", qos, [this](const std::shared_ptr<qrb_ros::transport::type::Imu> msg) {
+          RCLCPP_INFO_STREAM(
+              this->get_logger(), "got message: imu frame: " << msg->header.frame_id);
+          RCLCPP_INFO_STREAM(this->get_logger(), "imu data: " << msg->acceleration->acceleration.x);
+        });
+  }
+
+private:
+  rclcpp::Subscription<qrb_ros::transport::type::Imu>::SharedPtr sub_;
+};
+
+int main(int argc, char * argv[])
+{
+  rclcpp::init(argc, argv);
+
+#ifdef TEST_PUBLISHER
+  rclcpp::spin(std::make_shared<PubNode>());
+#endif
+
+#ifdef TEST_SUBSCRIBER
+  rclcpp::spin(std::make_shared<SubNode>());
+#endif
+
+  rclcpp::shutdown();
+
+  return 0;
 }

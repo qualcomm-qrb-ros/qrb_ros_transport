@@ -1,9 +1,9 @@
 // Copyright (c) 2024 Qualcomm Innovation Center, Inc. All rights reserved.
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 
-#include <fstream>
-
 #include "qrb_ros_transport_image_type/image.hpp"
+
+#include <fstream>
 
 // nv12 image, 1920x1080, 3133440 bytes
 #define NV12_FILE_PATH "/data/src.yuv"

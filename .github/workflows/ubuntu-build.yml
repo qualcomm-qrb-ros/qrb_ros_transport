@@ -13,4 +13,6 @@ jobs:
     uses: qualcomm-qrb-ros/qrb_ros_gh_actions/.github/workflows/ubuntu-build.yml@main
     with:
       ros-distro: lyrical
-      dependencies: "qualcomm-qrb-ros/lib_mem_dmabuf"
+    # with:
+    #   # QRB ROS dependency
+    #   dependencies: "qualcomm-qrb-ros/qrb_ros_transport qualcomm-qrb-ros/lib_mem_dmabuf"
